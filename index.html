@@ -556,12 +556,10 @@
 
   .pfy-end{display:flex;align-items:center;gap:18px;margin-top:26px;max-width:460px;}
   .pfy-clock{flex:none;width:76px;height:76px;filter:drop-shadow(0 0 16px rgba(228,167,59,.35));}
-  .pfy-clock .sec{transform-origin:50px 50px;animation:pfyTick 60s steps(60) infinite;}
-  .pfy-clock .min{transform-origin:50px 50px;animation:pfyTick 3600s linear infinite;}
-  @keyframes pfyTick{to{transform:rotate(360deg);}}
+  .pfy-clock .hr,.pfy-clock .min,.pfy-clock .sec{transform-origin:50px 50px;}
+  .pfy-end small{display:block;margin-top:4px;font-size:11.5px;color:#C9CEE2;}
   .pfy-end .mono{display:block;font-size:11.5px;color:var(--gold);letter-spacing:.05em;}
   .pfy-end b{display:block;margin-top:5px;font-family:'Archivo Black',sans-serif;font-weight:400;font-size:21px;color:var(--white);line-height:1.15;}
-  @media (prefers-reduced-motion:reduce){.pfy-clock .sec,.pfy-clock .min{animation:none;}}
 
   /* PROMO · animación navideña y sonido */
   .pfy-snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;}
@@ -659,12 +657,12 @@
             <circle cx="50" cy="50" r="46" fill="#101833" stroke="#E4A73B" stroke-width="3"/>
             <g stroke="#E4A73B" stroke-width="2.4" stroke-linecap="round"><path d="M50 10v7M50 83v7M10 50h7M83 50h7"/></g>
             <g stroke="rgba(255,255,255,.4)" stroke-width="1.4" stroke-linecap="round"><path d="M70 15.4l-3.5 6M84.6 30l-6 3.5M84.6 70l-6-3.5M70 84.6l-3.5-6M30 84.6l3.5-6M15.4 70l6-3.5M15.4 30l6 3.5M30 15.4l3.5 6"/></g>
-            <path d="M50 50L50 28" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
+            <g class="hr"><path d="M50 50L50 28" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></g>
             <g class="min"><path d="M50 50L50 20" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></g>
             <g class="sec"><path d="M50 58L50 14" stroke="#2F52FF" stroke-width="1.8" stroke-linecap="round"/></g>
             <circle cx="50" cy="50" r="3.6" fill="#E4A73B"/>
           </svg>
-          <div><span class="mono">// LA PROMOCIÓN TERMINA</span><b>El 8 de diciembre</b></div>
+          <div><span class="mono">// LA PROMOCIÓN TERMINA</span><b>El 8 de diciembre</b><small>Hora de Lima, Perú</small></div>
         </div>
         <div class="pfy-slots">
           <span class="mono">// CUPOS LIMITADOS · MÁXIMO 8</span>
@@ -1625,6 +1623,23 @@
 (function(){try{var el=document.getElementById('promocion');if(el&&Date.now()>=Date.UTC(2026,11,9,5,0,0)){el.hidden=true;el.style.display='none';}}catch(e){}})();
 </script>
 <script>
+/* Reloj de la promo: marca la hora real de Lima (America/Lima) */
+(function(){
+  var c=document.querySelector('.pfy-clock');if(!c)return;
+  var h=c.querySelector('.hr'),m=c.querySelector('.min'),sc=c.querySelector('.sec'),fmt=null;
+  try{fmt=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Lima',hour:'numeric',minute:'numeric',second:'numeric',hourCycle:'h23'});}catch(e){}
+  function now(){
+    var H,M,S;
+    if(fmt){var o={};fmt.formatToParts(new Date()).forEach(function(p){o[p.type]=+p.value;});H=o.hour;M=o.minute;S=o.second;}
+    else{var d=new Date(Date.now()+new Date().getTimezoneOffset()*60000-5*3600000);H=d.getHours();M=d.getMinutes();S=d.getSeconds();}
+    return[H,M,S];
+  }
+  function tick(){var t=now();
+    h.style.transform='rotate('+((t[0]%12)*30+t[1]*.5)+'deg)';
+    m.style.transform='rotate('+(t[1]*6+t[2]*.1)+'deg)';
+    sc.style.transform='rotate('+(t[2]*6)+'deg)';}
+  tick();setInterval(tick,1000);
+})();
 /* Promoción Fin de Año: nieve, luces y campanitas (sonido sintetizado, sin archivos) */
 (function(){
   var sec=document.getElementById('promocion'); if(!sec) return;
