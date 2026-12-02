@@ -562,6 +562,24 @@
   .pfy-end .mono{display:block;font-size:11.5px;color:var(--gold);letter-spacing:.05em;}
   .pfy-end b{display:block;margin-top:5px;font-family:'Archivo Black',sans-serif;font-weight:400;font-size:21px;color:var(--white);line-height:1.15;}
   @media (prefers-reduced-motion:reduce){.pfy-clock .sec,.pfy-clock .min{animation:none;}}
+
+  /* PROMO · animación navideña y sonido */
+  .pfy-snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;}
+  .pfy-lights{position:absolute;top:0;left:0;right:0;height:30px;display:flex;justify-content:space-between;align-items:flex-start;padding:0 14px;z-index:3;pointer-events:none;}
+  .pfy-lights::before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:rgba(255,255,255,.18);}
+  .pfy-lights i{display:block;width:9px;height:13px;margin-top:2px;border-radius:50% 50% 50% 50%/45% 45% 55% 55%;background:var(--gold);box-shadow:0 0 12px 2px rgba(228,167,59,.7);animation:pfyTwinkle 1.6s ease-in-out infinite;}
+  .pfy-lights i:nth-child(3n+2){background:var(--blue);box-shadow:0 0 12px 2px rgba(47,82,255,.75);animation-delay:.5s;}
+  .pfy-lights i:nth-child(3n){background:#fff;box-shadow:0 0 12px 2px rgba(255,255,255,.6);animation-delay:1s;}
+  @keyframes pfyTwinkle{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.35;transform:scale(.85);}}
+  .pfy-in .pfy-card{animation:pfyPop .9s cubic-bezier(.2,.8,.2,1) 1;}
+  @keyframes pfyPop{from{opacity:0;transform:translateY(22px) scale(.97);}to{opacity:1;transform:none;}}
+  .pfy-in h2 span{animation:pfyGlow 1.8s ease 1;}
+  @keyframes pfyGlow{0%{text-shadow:0 0 0 rgba(228,167,59,0);}35%{text-shadow:0 0 32px rgba(228,167,59,.95);}100%{text-shadow:0 0 0 rgba(228,167,59,0);}}
+  .pfy-sound{margin-top:16px;display:inline-flex;align-items:center;gap:9px;background:transparent;color:var(--gold);border:1px solid rgba(228,167,59,.55);padding:10px 16px;font:600 13px 'Inter',sans-serif;border-radius:var(--r);cursor:pointer;transition:background .2s,color .2s;}
+  .pfy-sound:hover{background:rgba(228,167,59,.14);}
+  .pfy-sound[aria-pressed="true"]{background:var(--gold);color:var(--ink);}
+  .pfy-sound svg{width:16px;height:16px;flex:none;}
+  @media (prefers-reduced-motion:reduce){.pfy-lights i{animation:none;}.pfy-in .pfy-card,.pfy-in h2 span{animation:none;}.pfy-snow{display:none;}}
 </style>
 </head>
 <body>
@@ -628,6 +646,8 @@
 
 <!-- PROMOCIÓN FIN DE AÑO -->
 <section class="pfy" id="promocion" aria-label="Promoción de Navidad y Año Nuevo">
+  <canvas class="pfy-snow" aria-hidden="true"></canvas>
+  <div class="pfy-lights" aria-hidden="true"></div>
   <div class="wrap">
     <div class="pfy-grid">
       <div>
@@ -651,6 +671,7 @@
           <div class="pfy-dots" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span class="free"></span><span class="free"></span></div>
           <p><b>Quedan solo 2 cupos</b> de 8 en esta promoción.</p>
         </div>
+        <button type="button" class="pfy-sound" id="pfySound" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 003.4 0"/></svg><span id="pfySoundTxt">Activar sonido navideño</span></button>
       </div>
       <div class="pfy-card">
         <div class="clip"></div>
@@ -1602,6 +1623,82 @@
 <script>
 /* Promoción Fin de Año: se oculta sola al terminar el 8 de diciembre (hora de Lima) */
 (function(){try{var el=document.getElementById('promocion');if(el&&Date.now()>=Date.UTC(2026,11,9,5,0,0)){el.hidden=true;el.style.display='none';}}catch(e){}})();
+</script>
+<script>
+/* Promoción Fin de Año: nieve, luces y campanitas (sonido sintetizado, sin archivos) */
+(function(){
+  var sec=document.getElementById('promocion'); if(!sec) return;
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var cv=sec.querySelector('.pfy-snow'),ctx=cv.getContext('2d'),lights=sec.querySelector('.pfy-lights');
+  var btn=document.getElementById('pfySound'),txt=document.getElementById('pfySoundTxt');
+  var W=0,H=0,flakes=[],sparks=[],running=false,raf=0,played=false,visible=false,gesture=false,ac=null,muted=false;
+  try{muted=localStorage.getItem('pfyMuted')==='1';}catch(e){}
+
+  function size(){
+    var r=sec.getBoundingClientRect(),d=Math.min(window.devicePixelRatio||1,2);
+    W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);
+    var n=W<700?38:78;flakes=[];for(var i=0;i<n;i++)flakes.push(mk(true));
+    var c=Math.max(8,Math.floor(W/46));lights.innerHTML='';for(var j=0;j<c;j++)lights.appendChild(document.createElement('i'));
+  }
+  function mk(rand){return{x:Math.random()*W,y:rand?Math.random()*H:-10,r:1+Math.random()*2.8,v:.45+Math.random()*1.1,s:Math.random()*6.28,g:Math.random()<.16};}
+  function burst(){
+    var cx=W*.28,cy=H*.38;
+    for(var i=0;i<70;i++){var a=Math.random()*6.28,sp=2+Math.random()*5;sparks.push({x:cx,y:cy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.5,l:1,c:i%3===0?'#2F52FF':(i%3===1?'#E4A73B':'#FFFFFF')});}
+  }
+  function frame(){
+    ctx.clearRect(0,0,W,H);
+    for(var i=0;i<flakes.length;i++){var f=flakes[i];f.y+=f.v;f.s+=.02;f.x+=Math.sin(f.s)*.5;
+      if(f.y>H+6){flakes[i]=mk(false);continue;}
+      ctx.beginPath();ctx.fillStyle=f.g?'rgba(228,167,59,.85)':'rgba(255,255,255,.8)';ctx.arc(f.x,f.y,f.r,0,6.28);ctx.fill();}
+    for(var k=sparks.length-1;k>=0;k--){var p=sparks[k];p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.vx*=.99;p.l-=.014;
+      if(p.l<=0){sparks.splice(k,1);continue;}
+      ctx.globalAlpha=p.l;ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,4,4);ctx.globalAlpha=1;}
+    raf=running?requestAnimationFrame(frame):0;
+  }
+  function start(){if(running||reduce)return;running=true;raf=requestAnimationFrame(frame);}
+  function stop(){running=false;if(raf)cancelAnimationFrame(raf);raf=0;}
+
+  /* sonido: campanitas con la melodía tradicional (dominio público) */
+  function ensureAudio(){
+    if(ac)return ac;var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;
+    try{ac=new C();}catch(e){ac=null;}return ac;
+  }
+  function bell(f,t,d){
+    var g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.14,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d+.9);g.connect(ac.destination);
+    [[1,1],[2.76,.35],[5.4,.12]].forEach(function(p){var o=ac.createOscillator();o.type='sine';o.frequency.value=f*p[0];var pg=ac.createGain();pg.gain.value=p[1];o.connect(pg);pg.connect(g);o.start(t);o.stop(t+d+1);});
+  }
+  function jingle(){
+    var a=ensureAudio();if(!a||muted)return;
+    if(a.state==='suspended'){try{a.resume();}catch(e){}}
+    var E=659.25,G=783.99,Cn=523.25,D=587.33,t=a.currentTime+.05;
+    [[E,0,.2],[E,.26,.2],[E,.52,.45],[E,1.1,.2],[E,1.36,.2],[E,1.62,.45],[E,2.2,.2],[G,2.46,.2],[Cn,2.72,.3],[D,3.08,.2],[E,3.34,.8]].forEach(function(n){bell(n[0],t+n[1],n[2]);});
+  }
+  function label(){
+    var on=gesture&&!muted;btn.setAttribute('aria-pressed',on?'true':'false');
+    txt.textContent=on?'Sonido navideño activado':(gesture&&muted?'Sonido apagado':'Activar sonido navideño');
+  }
+  function unlock(){if(gesture)return;gesture=true;ensureAudio();label();
+    if(visible&&!played&&!reduce){played=true;jingle();}}
+  ['pointerdown','keydown','touchend'].forEach(function(ev){window.addEventListener(ev,unlock,{once:true,passive:true});});
+  btn.addEventListener('click',function(){
+    if(!gesture){gesture=true;}
+    ensureAudio();
+    if(muted||!btn.dataset.touched){muted=false;btn.dataset.touched='1';try{localStorage.setItem('pfyMuted','0');}catch(e){}label();jingle();played=true;}
+    else{muted=true;try{localStorage.setItem('pfyMuted','1');}catch(e){}label();}
+  });
+
+  size();label();
+  var rt;window.addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(size,200);});
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(function(es){es.forEach(function(e){
+      visible=e.isIntersecting;
+      if(visible){start();
+        if(!sec.classList.contains('pfy-in')&&e.intersectionRatio>=.3){sec.classList.add('pfy-in');if(!reduce){burst();}
+          if(!played&&gesture&&!reduce&&!muted){played=true;jingle();}}
+      }else stop();
+    });},{threshold:[0,.3]}).observe(sec);
+  }else{start();}
+})();
 </script>
 </body>
 </html>
